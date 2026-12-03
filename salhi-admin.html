@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Salhi Panneau Admin</title>
+    <style>
+        body { font-family: sans-serif; background: #111; color: white; padding: 20px; }
+        #consoleTitle { margin-bottom: 2px; }
+        .card { background: #333; padding: 15px; border-radius: 8px; margin-bottom: 10px; border-left: 4px solid #5865F2; }
+        .card h3 { margin: 0 0 8px; font-size: 16px; font-weight: normal; }
+        button { padding: 8px; margin: 2px; cursor: pointer; font-weight: bold; border-radius: 4px; border: none; transition: 0.2s; }
+        button:hover:not(:disabled) { opacity: 0.8; transform: scale(1.02); }
+        button:disabled { opacity: .4; cursor: not-allowed; }
+        .btn-green { background: lime; } .btn-gold { background: #DAA520; } .btn-black { background: black; color: white; }
+        .btn-blue { background: #0088ff; color: white; } .btn-orange { background: #ff5500; color: white; } .btn-red { background: #ff4757; color: white; }
+        input { padding: 8px; border-radius: 4px; border: 1px solid #555; background: #222; color: white; margin: 2px; }
+        .muted { color: #aaa; font-size: 13px; } .ok { color: #2ecc71; } .err { color: #e74c3c; font-size: 14px; min-height: 18px; margin: 6px 0; }
+        .tag { display: inline-block; margin: 3px 4px 0 0; padding: 3px 10px; border-radius: 4px; background: #222; border: 1px solid #555; font-size: 12px; }
+        #app { display: none; } #login { max-width: 420px; }
+    </style>
+</head>
+<body>
+    <h1 id="consoleTitle" style="color:#DAA520">Salhi Panneau Admin</h1>
+
+    <div id="login" class="card" style="border-left-color:#DAA520">
+        <h3>Login <span class="muted">(@ali_adam_salhi)</span></h3>
+        <input type="password" id="lgPass" placeholder="password" style="width:90%" onkeydown="if(event.key==='Enter') login()"><br>
+        <button class="btn-gold" onclick="login()">Enter</button>
+        <div class="err" id="lgErr"></div>
+    </div>
+
+    <div id="app">
+        <div id="meInfo" class="muted" style="margin-bottom:10px"></div>
+
+        <div class="card">
+            <h3>Announcement (Press Enter to Send)</h3>
+            <input type="text" id="aMsg" maxlength="200" placeholder="Just_moon says: ..." style="width:70%" onkeydown="if(event.key==='Enter') announce()">
+            <button class="btn-blue" onclick="announce()">Send</button>
+        </div>
+
+        <div class="card" style="border-left-color:#ff5500;">
+            <h3>Salhini Appelini</h3>
+            <input type="number" id="nApple" min="1" value="1" style="width:90px">
+            <button class="btn-gold" onclick="run('give-self',{n:num('nApple')},'Added to your inventory')">Give me</button>
+            <button class="btn-orange" onclick="run('spawn-self',{n:num('nApple')},'Spawning in your game (max 100)')">Spawn (max 100)</button>
+        </div>
+
+        <div class="card" style="border-left-color:#2ecc71;">
+            <h3>Give forever to other players <span class="muted" id="giveLeft"></span></h3>
+            <input type="text" id="gUser" placeholder="@username" style="width:200px" onkeydown="if(event.key==='Enter') giveUser()">
+            <button class="btn-green" id="gBtn" onclick="giveUser()">Give 1</button>
+            <div id="gList"></div>
+        </div>
+
+        <div class="card" style="border-left-color:#00e5ff;">
+            <h3>Luck x10</h3>
+            <div class="muted" id="luckInfo"></div>
+            <input type="number" id="lMin" min="1" placeholder="minutes" style="width:110px">
+            <button class="btn-blue" id="lStart" onclick="run('luck-start',{minutes:num('lMin')},'Luck activated')">Activate</button>
+            <button class="btn-black" id="lStop" onclick="run('luck-stop',{},'Luck stopped')">Stop</button>
+        </div>
+        <div class="err" id="msg"></div>
+    </div>
+
+    <script>
+        const API = "https://fast-collect-challenge-api.fastcollect.workers.dev";
+        const PANEL = "salhi";
+        let pass = "", st = null, tick = null, busy = false, offset = 0;
+        const $ = id => document.getElementById(id);
+        const num = id => Math.floor(Number($(id).value));
+        const esc = x => String(x).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+        const pad = n => String(n).padStart(2, "0");
+        const hms = s => { s = Math.max(0, Math.floor(s)); return pad(Math.floor(s / 3600)) + ":" + pad(Math.floor(s % 3600 / 60)) + ":" + pad(s % 60); };
+
+        async function call(act, extra) {
+            const r = await fetch(API + "/panel", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ panel: PANEL, pass, act, ...extra }) });
+            let j = {}; try { j = await r.json(); } catch (e) {}
+            if (!r.ok) throw new Error(j.error || "HTTP " + r.status);
+            if (j.luck) { st = j; offset = j.now - Date.now(); } return j; // on ne garde que de vraies données de panneau
+        }
+        async function login() {
+            pass = $("lgPass").value; $("lgErr").textContent = "";
+            try { await call("state"); $("login").style.display = "none"; $("app").style.display = "block"; render(); }
+            catch (e) { pass = ""; $("lgPass").value = ""; $("lgErr").textContent = e.message; }
+        }
+        function msg(t, ok) { const e = $("msg"); e.textContent = t || ""; e.className = "err" + (ok ? " ok" : ""); }
+        async function run(act, extra, okText) {
+            if (busy) return; busy = true;
+            try { await call(act, extra); render(); msg(okText, true); } catch (e) { msg(e.message); } finally { busy = false; }
+        }
+        async function announce() { const t = $("aMsg").value; if (!t.trim()) return; await run("announce", { text: t }, "Announcement sent"); $("aMsg").value = ""; }
+        function giveUser() { run("give-user", { user: $("gUser").value }, "Given").then(() => { $("gUser").value = ""; }); }
+        function render() {
+            const L = st.luck;
+            $("meInfo").innerHTML = "Logged in as <b>@" + esc(st.me) + "</b> | Salhini Appelini in your inventory : <b>" + st.have + "</b>";
+            $("giveLeft").textContent = "(" + st.giveLeft + " left / " + st.giveLimit + ")";
+            $("gBtn").disabled = st.giveLeft < 1;
+            $("gList").innerHTML = st.gives.map(u => '<span class="tag">@' + esc(u) + "</span>").join("") || '<span class="muted">nobody yet</span>';
+            $("lMin").max = L.maxMin; $("lStart").disabled = L.active; $("lStop").disabled = !L.active;
+            const t0 = Date.now(); clearInterval(tick);
+            const upd = () => {
+                const dt = (Date.now() - t0) / 1000, act = L.active ? Math.max(0, L.activeLeftSec - dt) : 0, reset = (st.resetAt - (Date.now() + offset)) / 1000;
+                $("luckInfo").innerHTML = (L.active ? '<b class="ok">Active : ' + Math.ceil(act / 60) + " min left</b><br>" : "") + "Today : <b>" + L.leftMin + " min</b> left of " + L.maxMin + " min | reset (UTC) in <b>" + hms(reset) + "</b>";
+                if ((L.active && act <= 0) || reset <= 0) { clearInterval(tick); call("state").then(render).catch(() => {}); }
+            };
+            upd(); tick = setInterval(upd, 1000);
+        }
+    </script>
+</body>
+</html>
