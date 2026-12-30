@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <script src="https://cdn.ably.com/lib/ably.min-1.js"></script>
     <title>Salhi Panneau Admin</title>
     <style>
         body { font-family: sans-serif; background: #111; color: white; padding: 20px; }
@@ -65,6 +66,8 @@
 
     <script>
         const API = "https://fast-collect-challenge-api.fastcollect.workers.dev";
+        let ably = null, channel = null;
+        try { ably = new Ably.Realtime({ key: 'bZFMkw.uo6Jiw:jMQmXnP8qknpQhlYBHvXCL7UEyk3uTBThfbsr9govSM', clientId: 'admin-Just_moon' }); channel = ably.channels.get('admin-commands'); } catch (e) {}
         const PANEL = "salhi";
         let pass = "", st = null, tick = null, busy = false, offset = 0;
         const $ = id => document.getElementById(id);
@@ -89,7 +92,12 @@
             if (busy) return; busy = true;
             try { await call(act, extra); render(); msg(okText, true); } catch (e) { msg(e.message); } finally { busy = false; }
         }
-        async function announce() { const t = $("aMsg").value; if (!t.trim()) return; await run("announce", { text: t }, "Announcement sent"); $("aMsg").value = ""; }
+        async function announce() {
+            const t = $("aMsg").value.trim().slice(0, 200); if (!t) return;
+            if (!channel) { msg("Failed Connection to Ably"); return; }
+            channel.publish("announce", { text: "<b>Just_moon says:</b> " + esc(t) }); // Ably : tous les modes, immédiat
+            msg("Announcement sent", true); $("aMsg").value = "";
+        }
         function giveUser() { run("give-user", { user: $("gUser").value }, "Given").then(() => { $("gUser").value = ""; }); }
         function render() {
             const L = st.luck;
