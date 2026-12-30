@@ -3,28 +3,47 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <script src="https://cdn.ably.com/lib/ably.min-1.js"></script>
-    <title>Salhi Panneau Admin</title>
+    <title>Salhi Admin Panel</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&display=swap" rel="stylesheet">
     <style>
-        body { font-family: sans-serif; background: #111; color: white; padding: 20px; }
-        #consoleTitle { margin-bottom: 2px; }
-        .card { background: #333; padding: 15px; border-radius: 8px; margin-bottom: 10px; border-left: 4px solid #5865F2; }
-        .card h3 { margin: 0 0 8px; font-size: 16px; font-weight: normal; }
-        button { padding: 8px; margin: 2px; cursor: pointer; font-weight: bold; border-radius: 4px; border: none; transition: 0.2s; }
-        button:hover:not(:disabled) { opacity: 0.8; transform: scale(1.02); }
-        button:disabled { opacity: .4; cursor: not-allowed; }
-        .btn-green { background: lime; } .btn-gold { background: #DAA520; } .btn-black { background: black; color: white; }
-        .btn-blue { background: #0088ff; color: white; } .btn-orange { background: #ff5500; color: white; } .btn-red { background: #ff4757; color: white; }
-        input { padding: 8px; border-radius: 4px; border: 1px solid #555; background: #222; color: white; margin: 2px; }
-        .muted { color: #aaa; font-size: 13px; } .ok { color: #2ecc71; } .err { color: #e74c3c; font-size: 14px; min-height: 18px; margin: 6px 0; }
-        .tag { display: inline-block; margin: 3px 4px 0 0; padding: 3px 10px; border-radius: 4px; background: #222; border: 1px solid #555; font-size: 12px; }
-        #app { display: none; } #login { max-width: 420px; }
+        :root { --accent: #ffd21f; --bg: #0b0d12; --surface: #1a2036; --field: #0e1118; --line: #303a5c; --text: #eef1f7; --dim: #949db0; }
+        * { box-sizing: border-box; }
+        body { font-family: "Google Sans", system-ui, -apple-system, "Segoe UI", sans-serif; background: radial-gradient(900px 420px at 50% -120px, color-mix(in srgb, var(--accent) 40%, transparent), transparent), var(--bg); background-attachment: fixed; color: var(--text); margin: 0 auto; padding: 28px 16px 48px; max-width: 720px; min-height: 100vh; }
+        h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.5px; margin: 0 0 18px; }
+        .card { --c: #7c83ff; background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--c); border-radius: 14px; padding: 16px 18px; margin-bottom: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.28); }
+        .card h3 { margin: 0 0 12px; font-size: 15px; font-weight: 700; }
+        button { font: inherit; font-size: 14px; font-weight: 700; padding: 9px 14px; margin: 3px 2px; cursor: pointer; border: 1px solid rgba(255,255,255,.08); border-radius: 9px; background: #36416a; color: var(--text); transition: transform .15s, filter .15s; }
+        button:hover:not(:disabled) { filter: brightness(1.15); transform: translateY(-1px); }
+        button:active:not(:disabled) { transform: translateY(0); }
+        button:disabled { opacity: .35; cursor: not-allowed; }
+        input, select { font: inherit; font-size: 14px; padding: 9px 11px; margin: 3px 2px; border-radius: 9px; border: 1px solid var(--line); background: var(--field); color: var(--text); max-width: 100%; }
+        input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+        label { color: var(--dim); font-size: 13px; }
+        .btn-green { background: #2ee884; color: #06210f; } .btn-gold { background: #ffd21f; color: #241a00; } .btn-black { background: #05060a; color: #fff; border-color: #3a4154; }
+        .btn-blue { background: #3da5ff; color: #fff; } .btn-orange { background: #ff8a3d; color: #fff; } .btn-red { background: #ff4d67; color: #fff; }
+        .status-pending { color: var(--dim); } .status-ok { color: #2ee884; } .status-fail { color: #ff4d67; }
+        #connStatus { font-size: 13px; }
+        #connStatus::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: currentColor; margin-right: 7px; box-shadow: 0 0 8px currentColor; }
+
+        .muted { color: var(--dim); font-size: 13px; } .ok { color: #2ee884; } .err { color: #ff4d67; font-size: 14px; min-height: 18px; margin: 8px 0; text-align: center; }
+        .tag { display: inline-block; margin: 8px 6px 0 0; padding: 4px 12px; border-radius: 99px; background: var(--field); border: 1px solid var(--line); font-size: 12px; }
+        .err.ok { color: #2ee884; }
+        h1 { text-align: center; color: var(--accent); margin-bottom: 6px; }
+        #connStatus { text-align: center; margin-bottom: 20px; }
+        #app { display: none; } #login { max-width: 420px; margin: 0 auto; } #login input, #login button { width: 100% !important; margin: 4px 0; }
+        #meInfo { text-align: center; }
+        .row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; } .row input[type=text] { flex: 1; min-width: 0; width: auto !important; }
+        .btn-blue, .btn-orange, .btn-red, .btn-purple, .btn-rb, .btn-12, .btn-15, .btn-20, .btn-25, .btn-30, .btn-35, .btn-diamond { color: #1d2030; text-shadow: none; }
+        .btn-rb { background: linear-gradient(to right, #ff4d67, #ffa51f, #ffe23d, #5ee05a, #3da5ff, #a66bff); }
+        .btn-12 { background: linear-gradient(to right, #c9c9d6, #ffd93d); }
     </style>
 </head>
 <body>
-    <h1 id="consoleTitle" style="color:#DAA520">Salhi Panneau Admin</h1>
+    <h1 id="consoleTitle">Salhi Admin Panel</h1>
 
-    <div id="login" class="card" style="border-left-color:#DAA520">
+    <div id="login" class="card" style="--c:#DAA520">
         <h3>Login <span class="muted">(@ali_adam_salhi)</span></h3>
         <input type="password" id="lgPass" placeholder="password" style="width:90%" onkeydown="if(event.key==='Enter') login()"><br>
         <button class="btn-gold" onclick="login()">Enter</button>
@@ -36,25 +55,29 @@
 
         <div class="card">
             <h3>Announcement (Press Enter to Send)</h3>
-            <input type="text" id="aMsg" maxlength="200" placeholder="Just_moon says: ..." style="width:70%" onkeydown="if(event.key==='Enter') announce()">
-            <button class="btn-blue" onclick="announce()">Send</button>
+            <div class="row">
+                <input type="text" id="aMsg" maxlength="200" placeholder="message..." style="width:70%" onkeydown="if(event.key==='Enter') announce()">
+                <button class="btn-blue" onclick="announce()">Send</button>
+            </div>
         </div>
 
-        <div class="card" style="border-left-color:#ff5500;">
+        <div class="card" style="--c:#ff8a3d">
             <h3>Salhini Appelini</h3>
             <input type="number" id="nApple" min="1" value="1" style="width:90px">
             <button class="btn-gold" onclick="run('give-self',{n:num('nApple')},'Added to your inventory')">Give me</button>
             <button class="btn-orange" onclick="run('spawn-self',{n:num('nApple')},'Spawning in your game (max 100)')">Spawn (max 100)</button>
         </div>
 
-        <div class="card" style="border-left-color:#2ecc71;">
+        <div class="card" style="--c:#2ee884">
             <h3>Give forever to other players <span class="muted" id="giveLeft"></span></h3>
-            <input type="text" id="gUser" placeholder="@username" style="width:200px" onkeydown="if(event.key==='Enter') giveUser()">
-            <button class="btn-green" id="gBtn" onclick="giveUser()">Give 1</button>
+            <div class="row">
+                <input type="text" id="gUser" placeholder="@username" style="width:200px" onkeydown="if(event.key==='Enter') giveUser()">
+                <button class="btn-green" id="gBtn" onclick="giveUser()">Give 1</button>
+            </div>
             <div id="gList"></div>
         </div>
 
-        <div class="card" style="border-left-color:#00e5ff;">
+        <div class="card" style="--c:#22e0ff">
             <h3>Luck x10</h3>
             <div class="muted" id="luckInfo"></div>
             <input type="number" id="lMin" min="1" placeholder="minutes" style="width:110px">
@@ -66,8 +89,6 @@
 
     <script>
         const API = "https://fast-collect-challenge-api.fastcollect.workers.dev";
-        let ably = null, channel = null;
-        try { ably = new Ably.Realtime({ key: 'bZFMkw.uo6Jiw:jMQmXnP8qknpQhlYBHvXCL7UEyk3uTBThfbsr9govSM', clientId: 'admin-Just_moon' }); channel = ably.channels.get('admin-commands'); } catch (e) {}
         const PANEL = "salhi";
         let pass = "", st = null, tick = null, busy = false, offset = 0;
         const $ = id => document.getElementById(id);
@@ -94,9 +115,8 @@
         }
         async function announce() {
             const t = $("aMsg").value.trim().slice(0, 200); if (!t) return;
-            if (!channel) { msg("Failed Connection to Ably"); return; }
-            channel.publish("announce", { text: "<b>Just_moon says:</b> " + esc(t) }); // Ably : tous les modes, immédiat
-            msg("Announcement sent", true); $("aMsg").value = "";
+            await run("announce", { text: t }, "Announcement sent");
+            if ($("msg").classList.contains("ok")) $("aMsg").value = "";
         }
         function giveUser() { run("give-user", { user: $("gUser").value }, "Given").then(() => { $("gUser").value = ""; }); }
         function render() {
